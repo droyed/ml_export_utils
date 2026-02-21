@@ -82,6 +82,8 @@ push_yolo_to_labelstudio(
     task_type="segmentation",   # or "detection"
     conf_threshold=0.5,
 )
+
+# Assets available at - http://localhost:8082/
 ```
 
 ---
