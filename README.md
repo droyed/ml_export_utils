@@ -2,6 +2,8 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue) ![License](https://img.shields.io/badge/license-MIT-green)
 
+> **TL;DR:** Push Ultralytic YOLO/SAM3 results directly onto Label Studio with one Python call and no middle layer of managing images, artifacts etc.
+
 Toolkit for bridging YOLO/SAM model predictions with Label Studio annotation workflows.
 
 Push YOLO inference results directly into Label Studio as pre-annotated tasks — bounding boxes, polygon masks, or brush masks — and export finished annotations in YOLO, COCO, or PNG format.
