@@ -63,6 +63,12 @@ pip install -e ".[ml,dev]"
 
 ## Quick Start
 
+Start `label-studio` on a port. This port will be used in Python calls:
+
+```console
+label-studio start --port 8080
+```
+
 One function call to push a YOLO result into Label Studio:
 
 ```python
@@ -76,14 +82,14 @@ results = model("assets/images/person.png")
 push_yolo_to_labelstudio(
     yolo_result=results[0],
     img_path="assets/images/person.png",
-    ls_url="http://localhost:8082",
+    port=8080,
     api_key=os.getenv("LABELSTUDIO_TOKEN"),
     project_id=67,
     task_type="segmentation",   # or "detection"
     conf_threshold=0.5,
 )
 
-# Assets available at - http://localhost:8082/
+# Assets available at - http://localhost:8080/
 ```
 
 ---
@@ -100,7 +106,7 @@ from ml_export_utils.label_studio_utils import push_yolo_to_labelstudio
 summary = push_yolo_to_labelstudio(
     yolo_result=results[0],
     img_path="image.png",
-    ls_url="http://localhost:8082",
+    port=8080,
     api_key="YOUR_API_KEY",
     project_id=42,
     task_type="detection",      # "detection" → RectangleLabels
@@ -115,7 +121,7 @@ Use when you need full control over project creation, bulk import, or export.
 ```python
 from ml_export_utils import LabelStudioClient
 
-ls = LabelStudioClient("http://localhost:8082", "YOUR_API_KEY")
+ls = LabelStudioClient(8080, "YOUR_API_KEY")
 
 # Create a project
 project_id = ls.create_bbox_project("Smart City - Detection", ["Vehicle", "Pedestrian"])
@@ -181,7 +187,7 @@ ls_predictions = extract_ls_predictions(
 
 ## API Reference
 
-### `LabelStudioClient(ls_url, api_key)`
+### `LabelStudioClient(port, api_key)`
 
 | Method | Returns | Description |
 |--------|---------|-------------|
@@ -201,7 +207,7 @@ ls_predictions = extract_ls_predictions(
 | Function | Description |
 |----------|-------------|
 | `extract_ls_predictions(yolo_result, task_type, from_name, to_name, conf_threshold)` | Convert YOLO result → LS prediction dicts |
-| `push_yolo_to_labelstudio(yolo_result, img_path, ls_url, api_key, project_id, task_type, conf_threshold)` | One-call YOLO → Label Studio push |
+| `push_yolo_to_labelstudio(yolo_result, img_path, port, api_key, project_id, task_type, conf_threshold)` | One-call YOLO → Label Studio push |
 
 ---
 
@@ -209,19 +215,31 @@ ls_predictions = extract_ls_predictions(
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `LABELSTUDIO_URL` | `http://localhost:8082` | Label Studio server URL |
+| `LABELSTUDIO_PORT` | `8080` | Label Studio server port |
 | `LABELSTUDIO_TOKEN` | — | API key (from Account & Settings in Label Studio) |
-| `LS_TEST_URL` | — | Override URL for tests |
+| `LS_TEST_PORT` | — | Override port for tests |
 | `LS_TEST_API_KEY` | — | Override API key for tests |
 
 ---
+
+## Running Everything
+
+To run both demos and the test suite in one shot:
+
+```bash
+./run_all.sh
+```
+
+This executes `demos/basic_usage.py`, `demos/demo_LabelStudioClient.py`, and `tests/test_LabelStudioClient.py` in order, stopping on the first failure.
+
+> **Note:** `basic_usage.py` requires a real image at `assets/images_YOLO/person_207.png` and `LABELSTUDIO_TOKEN` set. The other scripts use dummy images.
 
 ## Running Tests
 
 Tests require a live Label Studio instance. Set credentials via environment variables:
 
 ```bash
-export LS_TEST_URL="http://localhost:8082"
+export LS_TEST_PORT=8080
 export LS_TEST_API_KEY="your-api-key"
 
 pytest

@@ -5,14 +5,15 @@ import mimetypes
 import uuid
 import cv2
 import numpy as np
+import sys
 from label_studio_converter.brush import mask2rle
 
 
 
 class LabelStudioClient:
-    def __init__(self, ls_url, api_key):
+    def __init__(self, port, api_key):
         """Initializes the client and sets up a persistent request session."""
-        self.ls_url = ls_url.rstrip('/')
+        self.base_url = f"http://localhost:{port}"
         self.session = requests.Session()
         self.session.headers.update({
             "Authorization": f"Token {api_key}",
@@ -21,7 +22,7 @@ class LabelStudioClient:
 
     def delete_all_projects(self):
         """Deletes all projects currently hosted on the Label Studio instance."""
-        response = self.session.get(f"{self.ls_url}/api/projects/")
+        response = self.session.get(f"{self.base_url}/api/projects/")
         response.raise_for_status()
         
         projects = response.json().get('results', [])
@@ -29,7 +30,7 @@ class LabelStudioClient:
         
         for project in projects:
             project_id = project['id']
-            del_response = self.session.delete(f"{self.ls_url}/api/projects/{project_id}/")
+            del_response = self.session.delete(f"{self.base_url}/api/projects/{project_id}/")
             if del_response.status_code == 204:
                 print(f"Deleted project ID: {project_id}")
                 deleted_count += 1
@@ -53,7 +54,7 @@ class LabelStudioClient:
             "label_config": label_config,
         }
         
-        response = self.session.post(f"{self.ls_url}/api/projects/", json=payload)
+        response = self.session.post(f"{self.base_url}/api/projects/", json=payload)
         response.raise_for_status()
         return response.json()['id']
 
@@ -73,7 +74,7 @@ class LabelStudioClient:
                 with open(file_path, 'rb') as f:
                     files = {'file': (filename, f)}
                     response = requests.post(
-                        f"{self.ls_url}/api/projects/{project_id}/import",
+                        f"{self.base_url}/api/projects/{project_id}/import",
                         headers=upload_headers,
                         files=files
                     )
@@ -100,7 +101,7 @@ class LabelStudioClient:
             "label_config": label_config.strip(),
         }
         
-        response = self.session.post(f"{self.ls_url}/api/projects/", json=payload)
+        response = self.session.post(f"{self.base_url}/api/projects/", json=payload)
         response.raise_for_status()
         
         project_id = response.json()['id']
@@ -125,7 +126,7 @@ class LabelStudioClient:
         Core method to export annotations. 
         Downloads the export package (ZIP) to the specified path.
         """
-        url = f"{self.ls_url}/api/projects/{project_id}/export?exportType={export_type}"
+        url = f"{self.base_url}/api/projects/{project_id}/export?exportType={export_type}"
         response = self.session.get(url)
         response.raise_for_status()
         
@@ -149,7 +150,7 @@ class LabelStudioClient:
 
     def list_projects_summary(self):
         """Fetches all projects and prints a tabular summary of their status."""
-        response = self.session.get(f"{self.ls_url}/api/projects/")
+        response = self.session.get(f"{self.base_url}/api/projects/")
         response.raise_for_status()
         
         projects = response.json().get('results', [])
@@ -202,7 +203,7 @@ class LabelStudioClient:
         Iterates through all projects and deletes any that have exactly zero tasks.
         Returns a list of the deleted project titles.
         """
-        response = self.session.get(f"{self.ls_url}/api/projects/")
+        response = self.session.get(f"{self.base_url}/api/projects/")
         response.raise_for_status()
         
         projects = response.json().get('results', [])
@@ -216,7 +217,7 @@ class LabelStudioClient:
             # Target only projects that have zero tasks uploaded to them
             if total_tasks == 0:
                 title = p.get('title', 'Untitled')
-                del_response = self.session.delete(f"{self.ls_url}/api/projects/{project_id}/")
+                del_response = self.session.delete(f"{self.base_url}/api/projects/{project_id}/")
                 
                 if del_response.status_code == 204:
                     print(f"Deleted empty project: '{title}' (ID: {project_id})")
@@ -262,7 +263,7 @@ class LabelStudioClient:
 
 
         # 3. Push it all at once to the Import endpoint
-        import_url = f"{self.ls_url}/api/projects/{project_id}/import"
+        import_url = f"{self.base_url}/api/projects/{project_id}/import"
         
         response = self.session.post(import_url, json=payload)
         response.raise_for_status()
@@ -389,7 +390,39 @@ def extract_ls_predictions(yolo_result, task_type="segmentation", from_name="tag
     return prediction_results
 
 
-def push_yolo_to_labelstudio(yolo_result, img_path, ls_url, api_key, project_id, task_type="segmentation", conf_threshold=0.5):
+def check_label_studio_running(port, timeout=5):
+    """Check if Label Studio is running and accessible.
+
+    Makes a GET request to the Label Studio health endpoint to verify
+    that the service is running on the specified port.
+
+    Args:
+        port: The port number where Label Studio is running.
+        timeout: Request timeout in seconds. Defaults to 5.
+
+    Returns:
+        bool: True if Label Studio is running and responds with status 200,
+              False otherwise.
+
+    Prints:
+        A status message indicating whether Label Studio is running,
+        or instructions to start it if not running.
+    """
+    host="http://localhost"
+    url = f"{host}:{port}/health"
+    try:
+        response = requests.get(url, timeout=timeout)
+        if response.status_code == 200:
+            print(f"✓ Label Studio is running on port {port}")
+            return True
+    except requests.exceptions.ConnectionError:
+        print(f"✗ Label Studio is NOT running on port {port}. Please run: label-studio start --port {port}")
+    except requests.exceptions.Timeout:
+        print(f"✗ Label Studio health check timed out on port {port}")
+    return False
+
+
+def push_yolo_to_labelstudio(yolo_result, img_path, port, api_key, project_id, task_type="segmentation", conf_threshold=0.5):
     """
     Extracts predictions from a YOLO result object and pushes them along 
     with the source image to a Label Studio project.
@@ -397,7 +430,7 @@ def push_yolo_to_labelstudio(yolo_result, img_path, ls_url, api_key, project_id,
     Args:
         yolo_result: A single result object from a YOLO model (e.g., results[0]).
         img_path (str): Local path to the image file.
-        ls_url (str): The Label Studio instance URL.
+        port (int): The Label Studio instance port.
         api_key (str): Your Label Studio API token.
         project_id (int): The destination project ID.
         task_type (str): "segmentation" or "detection".
@@ -406,6 +439,10 @@ def push_yolo_to_labelstudio(yolo_result, img_path, ls_url, api_key, project_id,
     Returns:
         dict: The summary dictionary returned by the Label Studio import endpoint.
     """
+    # Guard at the top of your Step 2 script
+    if not check_label_studio_running(port=port):
+        sys.exit(1)
+    
     print(f"Processing YOLO results for {os.path.basename(img_path)}...")
     
     # 1. Extract the prediction regions
@@ -418,7 +455,7 @@ def push_yolo_to_labelstudio(yolo_result, img_path, ls_url, api_key, project_id,
     print(f"Extracted {len(ls_predictions)} regions. Pushing to API...")
 
     # 2. Initialize client and push to Label Studio
-    ls = LabelStudioClient(ls_url, api_key)
+    ls = LabelStudioClient(port, api_key)
     import_summary = ls.import_preannotated_task(project_id, img_path, ls_predictions)
     
     return import_summary

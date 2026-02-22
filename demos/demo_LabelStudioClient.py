@@ -9,21 +9,21 @@ with open(dummy_img_path, "wb") as f:
 
 from ml_export_utils import LabelStudioClient
 
-LS_URL = os.getenv("LABELSTUDIO_URL", "http://localhost:8082")
+LS_PORT = int(os.getenv("LABELSTUDIO_PORT", 8080))
 API_KEY = os.getenv("LABELSTUDIO_TOKEN", "YOUR_API_KEY")
 
 def workflow_pre_annotation():
     '''
     Workflow 1: AI-Assisted Bounding Box Annotation
-    
-    This workflow simulates an active learning pipeline. It creates a bounding box project, 
-    runs inference on local images (simulated here with dummy predictions), pushes the images 
-    and predictions to Label Studio in a single pass, and finally exports the dataset in 
+
+    This workflow simulates an active learning pipeline. It creates a bounding box project,
+    runs inference on local images (simulated here with dummy predictions), pushes the images
+    and predictions to Label Studio in a single pass, and finally exports the dataset in
     YOLO format for retraining.
     '''
-    
+
     print("--- Starting AI-Assisted Annotation Workflow ---")
-    ls = LabelStudioClient(LS_URL, API_KEY)
+    ls = LabelStudioClient(LS_PORT, API_KEY)
     
     # 2. Create a targeted Computer Vision project
     labels = ["Vehicle", "Pedestrian", "Traffic Light"]
@@ -68,7 +68,7 @@ def workflow_bulk_ingestion(image_directory):
     '''
     
     print("\n--- Starting Bulk Ingestion & Maintenance Workflow ---")
-    ls = LabelStudioClient(LS_URL, API_KEY)
+    ls = LabelStudioClient(LS_PORT, API_KEY)
     
     # 1. Housekeeping: Clean up any empty projects from previous failed runs
     print("Running initial cleanup...")

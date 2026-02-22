@@ -10,7 +10,7 @@ from ml_export_utils import LabelStudioClient
 # --- Test Configuration ---
 # Ensure you set these environment variables before running your tests, 
 # or hardcode them temporarily for local testing.
-LS_URL = os.getenv("LS_TEST_URL", "http://localhost:8082")
+LS_PORT = int(os.getenv("LS_TEST_PORT", 8080))
 API_KEY = os.getenv("LS_TEST_API_KEY", os.getenv('LABELSTUDIO_TOKEN'))
 
 # A minimal valid 1x1 transparent PNG in bytes for testing uploads
@@ -110,7 +110,7 @@ def test_cleanup_empty_projects(client):
 
 def run_all_ls_tests():
     print("=== Starting Label Studio Client Tests ===")
-    client = LabelStudioClient(LS_URL, API_KEY)
+    client = LabelStudioClient(LS_PORT, API_KEY)
     
     # Setup test assets
     temp_dir, img_path = create_temp_image_dir()
@@ -145,7 +145,7 @@ def run_all_ls_tests():
         shutil.rmtree(temp_dir)
         for pid in created_project_ids:
             try:
-                client.session.delete(f"{client.ls_url}/api/projects/{pid}/")
+                client.session.delete(f"{client.base_url}/api/projects/{pid}/")
             except Exception:
                 pass
             
